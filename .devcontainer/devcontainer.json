@@ -1,17 +1,33 @@
 {
-	"name": "Puppet Development Kit (Community)",
-	"dockerFile": "Dockerfile",
-
-	"settings": {
-		"terminal.integrated.profiles.linux": {
-			"bash": {
-				"path": "bash"
-			}
-		}
-	},
-
-	"extensions": [
-		"puppet.puppet-vscode",
-		"rebornix.Ruby"
-	]
+  "name": "Puppet 9 Control Repo",
+  "build": {
+    "dockerfile": "Dockerfile"
+  },
+	"mounts": [
+// 	   "source=${localEnv:HOME}${localEnv:USERPROFILE}/.ssh,target=/root/.ssh,type=bind,consistency=cached",
+//	   "source=${localEnv:HOME}${localEnv:USERPROFILE}/.gnupg,target=/root/.gnupg-host,type=bind,consistency=cached,readonly",
+	   "source=${localEnv:HOME}${localEnv:USERPROFILE}/Repos/ghstwhl-munin,target=/workspaces/ghstwhl-munin,type=bind,consistency=cached",
+	   "source=${localEnv:HOME}${localEnv:USERPROFILE}/Repos/puppet_v7,target=/workspaces/puppet_v7,type=bind,consistency=cached,readonly",
+     "source=${localEnv:HOME}${localEnv:USERPROFILE}/Repos/puppet_v8,target=/workspaces/puppet_v8,type=bind,consistency=cached,readonly"
+	],
+  "remoteUser": "root",
+  "initializeCommand": "bash .devcontainer/initialize.sh",
+  "runArgs": [
+    "--env-file",
+    ".devcontainer/devcontainer.env"
+  ],
+  "postCreateCommand": "bash .devcontainer/post-create.sh",
+  // PDK is installed by post-create.sh. Wait for it before the window (and
+  // therefore the Puppet extension host) connects, otherwise the extension
+  // activates first and warns that it cannot find a Puppet installation.
+  "waitFor": "postCreateCommand",
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "anthropic.claude-code",
+        "puppet.puppet-vscode",
+        "shopify.ruby-lsp"
+      ]
+    }
+  }
 }
