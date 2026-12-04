@@ -255,6 +255,7 @@ The following parameters are available in the `munin::node` class:
 * [`file_group`](#-munin--node--file_group)
 * [`plugin_share_dir`](#-munin--node--plugin_share_dir)
 * [`timeout`](#-munin--node--timeout)
+* [`manage_firewall`](#-munin--node--manage_firewall)
 
 ##### <a name="-munin--node--allow"></a>`allow`
 
@@ -435,6 +436,20 @@ Data type: `Optional[Integer[0]]`
 
 Set the global plugin runtime timeout for this node. Defaults to
 undef, which lets munin-node use its default of 10 seconds.
+
+Default value: `undef`
+
+##### <a name="-munin--node--manage_firewall"></a>`manage_firewall`
+
+Data type: `Optional[Boolean]`
+
+Whether to manage firewall rules that allow the addresses in
+**allow** to connect to the munin node on **bind_port**.
+
+Defaults to undef, which creates the rules when the **firewall**
+class from puppetlabs/firewall has already been declared and the
+kernel is Linux. Set to true to declare the firewall class and
+create the rules, or false to never create them.
 
 Default value: `undef`
 

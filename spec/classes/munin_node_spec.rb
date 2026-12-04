@@ -168,6 +168,81 @@ describe 'munin::node' do
         end
       end
 
+      context 'with puppetlabs/firewall' do
+        if os_facts[:kernel] == 'Linux'
+          context 'when the firewall class is declared' do
+            let(:pre_condition) { 'include firewall' }
+
+            it { is_expected.to compile.with_all_deps }
+
+            it do
+              is_expected.to contain_firewall('100 allow munin node from 127.0.0.1')
+                .with_dport(4949)
+                .with_proto('tcp')
+                .with_source('127.0.0.1')
+                .with_jump('accept')
+                .with_protocol('IPv4')
+            end
+
+            it do
+              is_expected.to contain_firewall('100 allow munin node from ::1')
+                .with_dport(4949)
+                .with_source('::1')
+                .with_protocol('IPv6')
+            end
+
+            context 'with a regex in allow' do
+              let(:params) { { allow: ['192.0.2.0/24', '192\.0\.2'] } }
+
+              it { is_expected.to compile.with_all_deps }
+              it { is_expected.to contain_firewall('100 allow munin node from 192.0.2.0/24') }
+              it { is_expected.not_to contain_firewall('100 allow munin node from 192\.0\.2') }
+            end
+
+            context 'with manage_firewall => false' do
+              let(:params) { { manage_firewall: false } }
+
+              it { is_expected.to compile.with_all_deps }
+              it { is_expected.not_to contain_firewall('100 allow munin node from 127.0.0.1') }
+            end
+
+            context 'with a custom bind_port' do
+              let(:params) { { bind_port: 4950 } }
+
+              it do
+                is_expected.to contain_firewall('100 allow munin node from 127.0.0.1')
+                  .with_dport(4950)
+              end
+            end
+          end
+
+          context 'with manage_firewall => true and no firewall class declared' do
+            let(:params) { { manage_firewall: true } }
+
+            it { is_expected.to compile.with_all_deps }
+            it { is_expected.to contain_class('firewall') }
+            it { is_expected.to contain_firewall('100 allow munin node from 127.0.0.1') }
+          end
+        else
+          # The firewall class only no-ops on FreeBSD; other non-Linux
+          # kernels fail to compile it.
+          if os_facts[:kernel] == 'FreeBSD'
+            context 'when the firewall class is declared' do
+              let(:pre_condition) { 'include firewall' }
+
+              it { is_expected.to compile.with_all_deps }
+              it { is_expected.not_to contain_firewall('100 allow munin node from 127.0.0.1') }
+            end
+          end
+
+          context 'with manage_firewall => true' do
+            let(:params) { { manage_firewall: true } }
+
+            it { is_expected.to compile.and_raise_error(%r{manage_firewall is not supported on}) }
+          end
+        end
+      end
+
       context 'with plugins' do
         let(:params) do
           {

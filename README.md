@@ -44,6 +44,28 @@ The munin node only accepts connections from the local host by default. If
 your munin master is on a different host, add its addresses to the `allow`
 parameter of `munin::node`.
 
+### Firewall rules
+
+If the [puppetlabs/firewall](https://forge.puppet.com/modules/puppetlabs/firewall)
+module (version 7.0.0 or later) is in use, `munin::node` creates rules
+allowing the addresses and networks in `allow` to connect to the munin node
+on `bind_port`.
+
+The module does not depend on puppetlabs/firewall. Rules are only created when
+the `firewall` class has already been declared, or when
+`manage_firewall => true` is set. Declare `firewall` before `munin::node`,
+because Puppet can only detect classes that have already been evaluated:
+
+```puppet
+include firewall
+include munin::node
+```
+
+Set `manage_firewall => false` to prevent the rules even when the `firewall`
+class is declared. Regular expressions in `allow` cannot be expressed as
+firewall sources and are ignored. Rules are only created on Linux; other
+platforms need their firewall configured separately.
+
 ## Usage
 
 On each node, include the `munin::node` class. This will install munin-node,

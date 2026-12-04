@@ -136,6 +136,16 @@
 #   Set the global plugin runtime timeout for this node. Defaults to
 #   undef, which lets munin-node use its default of 10 seconds.
 #
+# @param manage_firewall
+#
+#   Whether to manage firewall rules that allow the addresses in
+#   **allow** to connect to the munin node on **bind_port**.
+#
+#   Defaults to undef, which creates the rules when the **firewall**
+#   class from puppetlabs/firewall has already been declared and the
+#   kernel is Linux. Set to true to declare the firewall class and
+#   create the rules, or false to never create them.
+#
 class munin::node (
   String                          $address,
   Array[String]                   $allow,
@@ -167,6 +177,7 @@ class munin::node (
         'local5','local6','local7'
   ]]] $syslog_facility,
   Optional[Integer[0]] $timeout         = undef,
+  Optional[Boolean]    $manage_firewall = undef,
 ) {
   case $log_destination {
     'file': {
@@ -210,6 +221,42 @@ class munin::node (
     content => template('munin/munin-node.conf.erb'),
     require => Package[$package_name],
     notify  => Service[$service_name],
+  }
+
+  # Add firewall rules for the munin node port when puppetlabs/firewall
+  # is in use. The firewall class must already be declared for the
+  # automatic detection to find it, because defined() only sees
+  # resources that are in the catalog at this point.
+  $firewall_enabled = $manage_firewall ? {
+    undef   => $facts['kernel'] == 'Linux' and defined(Class['firewall']),
+    default => $manage_firewall,
+  }
+
+  if $firewall_enabled {
+    unless $facts['kernel'] == 'Linux' {
+      fail("munin::node: manage_firewall is not supported on ${facts['kernel']}")
+    }
+
+    include firewall
+
+    # $allow also accepts regular expressions for munin-node.conf,
+    # which cannot be used as firewall sources.
+    unique($allow).each |String $source| {
+      if $source =~ Stdlib::IP::Address {
+        $firewall_protocol = $source =~ Stdlib::IP::Address::V6 ? {
+          true    => 'IPv6',
+          default => 'IPv4',
+        }
+
+        firewall { "100 allow munin node from ${source}":
+          dport    => $bind_port,
+          proto    => 'tcp',
+          source   => $source,
+          jump     => 'accept',
+          protocol => $firewall_protocol,
+        }
+      }
+    }
   }
 
   # Export a node definition to be collected by the munin master.
