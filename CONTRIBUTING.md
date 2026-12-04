@@ -143,3 +143,5 @@ bundle exec rake strings:generate:reference
 ```
 
 Keep `README.md` and `CHANGELOG.md` in sync with behaviour changes.
+Engineering context, environment quirks, and CI design notes live in
+`docs/DEVELOPMENT_NOTES.md`; update them when tooling or CI changes.
