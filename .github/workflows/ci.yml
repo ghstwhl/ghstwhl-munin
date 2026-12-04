@@ -220,6 +220,11 @@ jobs:
             --target-dir spec/fixtures/modules \
             --ignore-dependencies
 
+          /opt/puppetlabs/puppet/bin/puppet module install puppetlabs-firewall \
+            --version 8.6.0 \
+            --target-dir spec/fixtures/modules \
+            --ignore-dependencies
+
       - name: Run unit tests
         run: |
           set -euo pipefail
