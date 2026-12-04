@@ -160,6 +160,43 @@ authors, an untrusted PR can satisfy the required checks without running the
 tests. Require an approving review (which needs a second maintainer, since
 self-approval is not allowed) or change the workflow if that matters.
 
+## Release automation
+
+`.github/workflows/release.yml` implements the GitHub half of a module
+release. It runs on `push` to `main` and on manual dispatch, and:
+
+1. Reads `name` and `version` from `metadata.json`, accepting only
+   `ghstwhl-munin` and a semver version.
+2. No-ops when a GitHub release for `v<version>` already exists. A tag that
+   exists at a different commit is an error, so a fresh artifact is never
+   attached to an old tag.
+3. Installs PDK 3.4.0 from RubyGems, runs `pdk build --force`, and verifies
+   the tarball with
+   `.claude/skills/forge-release/scripts/verify-forge-package.rb`.
+4. Extracts the matching `CHANGELOG.md` section, creates the `v<version>`
+   tag, and publishes a GitHub release with the tarball and a SHA-256
+   checksum attached.
+
+The job uses the `release` environment and `contents: write`. It does not
+upload to the Forge: the attached tarball is the Forge-ready artifact and the
+upload remains a manual step. A release created with `GITHUB_TOKEN` does not
+trigger other workflows, so a future Forge-publish workflow would need
+`workflow_run` or a personal access token.
+
+Merging the commit that adds this workflow releases the current
+`metadata.json` version immediately, because no matching tag or release exists
+yet. Bump the version first if that is not wanted.
+
+The `forge-release` skill (`.claude/skills/forge-release/SKILL.md`) documents
+the manual packaging and release procedure, including the Forge upload.
+
+Build differences: PDK 3.4.0 (CI) honours `/docs/` in `.pdkignore`; PDK 4.1.0
+(the dev container) force-includes `docs/**` through `puppet-modulebuilder`
+2.1.0. Both artifacts pass the verifier, which treats shipped internal docs as
+a warning. `.pdkignore` also lists the dev-only root files (`CLAUDE.md`,
+`CONTRIBUTING.md`, `BRANCH_PROTECTION.md`, `pdk.yaml`, `provision.yaml`) that
+PDK 3.4.0 would otherwise include.
+
 ## Firewall integration (optional)
 
 `munin::node` accepts `manage_firewall` (`Optional[Boolean]`, default
