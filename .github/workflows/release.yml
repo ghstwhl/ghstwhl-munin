@@ -1,0 +1,191 @@
+---
+name: Release
+
+# Builds a Forge-ready package when a new version lands on main and publishes
+# it as a GitHub release. The version is read from metadata.json; if a release
+# for v<version> already exists, the run does nothing. Merges without a version
+# bump, and reruns of this workflow, are therefore safe no-ops.
+#
+# The attached tarball is the exact artifact to upload to the Puppet Forge.
+# This workflow does not upload to the Forge: publishing a version there is
+# permanent and remains a separate, deliberate step.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Build, tag and release
+    runs-on: ubuntu-latest
+    environment: release
+    steps:
+      - name: Check out the merged commit
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up Ruby
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.3'
+
+      - name: Read and validate module metadata
+        id: metadata
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+
+          if [ "${GITHUB_REF}" != 'refs/heads/main' ]; then
+            echo "Releases run from main only; this run is for ${GITHUB_REF}." >&2
+            exit 1
+          fi
+
+          name=$(ruby -rjson -e 'print JSON.parse(File.read("metadata.json")).fetch("name")')
+          version=$(ruby -rjson -e 'print JSON.parse(File.read("metadata.json")).fetch("version")')
+          tag="v${version}"
+
+          if [ "${name}" != 'ghstwhl-munin' ]; then
+            echo "metadata.json name must be ghstwhl-munin, got '${name}'." >&2
+            exit 1
+          fi
+
+          if [[ ! "${version}" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "metadata.json version is not semantic versioning: '${version}'." >&2
+            exit 1
+          fi
+
+          echo "name=${name}" >> "${GITHUB_OUTPUT}"
+          echo "version=${version}" >> "${GITHUB_OUTPUT}"
+          echo "tag=${tag}" >> "${GITHUB_OUTPUT}"
+
+          # Only an existing release makes this run a no-op. Check it first so
+          # later merges that still carry the same version do not trip the
+          # tag/commit check below.
+          if gh release view "${tag}" --repo "${GITHUB_REPOSITORY}" >/dev/null 2>&1; then
+            echo "release_exists=true" >> "${GITHUB_OUTPUT}"
+            echo "tag_exists=true" >> "${GITHUB_OUTPUT}"
+            echo "Release ${tag} already exists; nothing to do."
+            exit 0
+          fi
+          echo "release_exists=false" >> "${GITHUB_OUTPUT}"
+
+          # A tag can exist without a release, for example when an earlier run
+          # stopped after tagging. Resolve it through the API rather than the
+          # local checkout, and refuse to attach a fresh artifact to a tag that
+          # points somewhere other than this commit.
+          tag_sha=$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${tag}" --jq '.object.sha' 2>/dev/null) || tag_sha=''
+
+          if [ -n "${tag_sha}" ]; then
+            tag_type=$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${tag}" --jq '.object.type')
+            if [ "${tag_type}" = 'tag' ]; then
+              tag_sha=$(gh api "repos/${GITHUB_REPOSITORY}/git/tags/${tag_sha}" --jq '.object.sha')
+            fi
+            if [ "${tag_sha}" != "${GITHUB_SHA}" ]; then
+              echo "Tag ${tag} points at ${tag_sha}, not the current main commit ${GITHUB_SHA}; refusing to release." >&2
+              exit 1
+            fi
+            echo "tag_exists=true" >> "${GITHUB_OUTPUT}"
+          else
+            echo "tag_exists=false" >> "${GITHUB_OUTPUT}"
+          fi
+
+      - name: Install PDK
+        if: steps.metadata.outputs.release_exists == 'false'
+        run: gem install pdk -v 3.4.0 --no-document
+
+      - name: Build the module package
+        if: steps.metadata.outputs.release_exists == 'false'
+        id: build
+        run: |
+          set -euo pipefail
+
+          pdk build --force
+
+          artifact="pkg/${{ steps.metadata.outputs.name }}-${{ steps.metadata.outputs.version }}.tar.gz"
+          if [ ! -f "${artifact}" ]; then
+            echo "Expected build artifact ${artifact} was not produced." >&2
+            exit 1
+          fi
+          echo "artifact=${artifact}" >> "${GITHUB_OUTPUT}"
+
+      - name: Verify Forge package requirements
+        if: steps.metadata.outputs.release_exists == 'false'
+        run: |
+          set -euo pipefail
+
+          ruby .claude/skills/forge-release/scripts/verify-forge-package.rb \
+            "${{ steps.build.outputs.artifact }}" \
+            --name ghstwhl-munin \
+            --version "${{ steps.metadata.outputs.version }}"
+
+      - name: Generate release notes from CHANGELOG
+        if: steps.metadata.outputs.release_exists == 'false'
+        env:
+          VERSION: ${{ steps.metadata.outputs.version }}
+          NOTES_FILE: ${{ runner.temp }}/release-notes.md
+        run: |
+          set -euo pipefail
+
+          ruby -e '
+            version = ENV.fetch("VERSION")
+            lines = File.readlines("CHANGELOG.md", chomp: true)
+            heading = /\A##\s+\[?#{Regexp.escape(version)}\]?(?:\s|$)/
+            start = lines.index { |line| line.match?(heading) }
+            abort "CHANGELOG.md has no section for #{version}" unless start
+
+            body = lines[(start + 1)..].take_while { |line| !line.match?(/\A##\s/) }
+            body.shift while body.first&.strip&.empty?
+            body.pop while body.last&.strip&.empty?
+            abort "CHANGELOG.md section for #{version} is empty" if body.empty?
+
+            File.write(ENV.fetch("NOTES_FILE"), body.join("\n") + "\n")
+          '
+
+      - name: Create checksum
+        if: steps.metadata.outputs.release_exists == 'false'
+        run: |
+          set -euo pipefail
+
+          artifact="${{ steps.build.outputs.artifact }}"
+          (cd "$(dirname "${artifact}")" && sha256sum "$(basename "${artifact}")") > "${artifact}.sha256"
+
+      - name: Create the GitHub release and tag
+        if: steps.metadata.outputs.release_exists == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.metadata.outputs.tag }}
+          NAME: ${{ steps.metadata.outputs.name }}
+          VERSION: ${{ steps.metadata.outputs.version }}
+          ARTIFACT: ${{ steps.build.outputs.artifact }}
+          TAG_EXISTS: ${{ steps.metadata.outputs.tag_exists }}
+          NOTES_FILE: ${{ runner.temp }}/release-notes.md
+        run: |
+          set -euo pipefail
+
+          args=(release create "${TAG}" "${ARTIFACT}" "${ARTIFACT}.sha256"
+                --repo "${GITHUB_REPOSITORY}"
+                --title "${NAME} ${VERSION}"
+                --notes-file "${NOTES_FILE}")
+
+          # gh creates the tag when it does not exist; --target is only valid
+          # in that case.
+          if [ "${TAG_EXISTS}" != 'true' ]; then
+            args+=(--target "${GITHUB_SHA}")
+          fi
+
+          if [[ "${VERSION}" == *-* ]]; then
+            args+=(--prerelease)
+          fi
+
+          gh "${args[@]}"

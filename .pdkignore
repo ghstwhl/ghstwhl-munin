@@ -49,3 +49,10 @@ bolt-debug.log
 /.vscode/
 /.sync.yml
 /.devcontainer/
+/.claude/
+/docs/
+/BRANCH_PROTECTION.md
+/CLAUDE.md
+/CONTRIBUTING.md
+/pdk.yaml
+/provision.yaml

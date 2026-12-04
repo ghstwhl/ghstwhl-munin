@@ -69,3 +69,6 @@ If `bundle exec rake` fails with `cannot load such file -- .../rakefile`
   is documented in `docs/DEVELOPMENT_NOTES.md#github-fork-and-pr-creation`.
 - Firewall integration, CI design, toolchain quirks, and the initial review
   history are documented in `docs/DEVELOPMENT_NOTES.md`.
+- Release packaging and the GitHub release workflow are covered by the
+  `forge-release` skill (`.claude/skills/forge-release/SKILL.md`) and
+  `.github/workflows/release.yml`.
