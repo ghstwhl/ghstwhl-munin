@@ -7,12 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-05
+
 ### Added
 - `munin::node` creates firewall rules for `bind_port` when the
   puppetlabs/firewall `firewall` class is already declared, or when
   `manage_firewall` is set to true. puppetlabs/firewall is an optional
   dependency: no rules are created when it is not in use, and rules are only
   created on Linux.
+- A Forge-ready release workflow that builds, verifies, tags, and publishes
+  the module from `main`, plus a `forge-release` skill for the manual release
+  path. The workflow attaches the module tarball and a SHA-256 checksum to
+  the GitHub release.
+
+### Changed
+- Expanded the `README.md` overview and the Forge summary to describe the
+  module's purpose, its modernization of `ssm-munin`, the supported Puppet
+  and operating system versions, and the optional automatic firewall rules.
 
 ## [1.0.0] - 2026-12-04
 
@@ -341,7 +352,8 @@ A few pull requests
 
 Initial release
 
-[unreleased]: https://github.com/ghstwhl/ghstwhl-munin/compare/1.0.0...main
+[unreleased]: https://github.com/ghstwhl/ghstwhl-munin/compare/v1.1.0...main
+[1.1.0]: https://github.com/ghstwhl/ghstwhl-munin/compare/1.0.0...v1.1.0
 [1.0.0]: https://github.com/ghstwhl/ghstwhl-munin/compare/0.5.0...1.0.0
 [0.4.0]: https://github.com/ssm/ssm-munin/compare/0.3.0...0.4.0
 [0.3.0]: https://github.com/ssm/ssm-munin/compare/0.2.0...0.3.0

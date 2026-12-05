@@ -1,8 +1,8 @@
 {
   "name": "ghstwhl-munin",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "author": "ghstwhl",
-  "summary": "Configure munin master, node and plugins",
+  "summary": "Manage Munin master, node and plugins with optional automatic firewall rules",
   "license": "Apache-2.0",
   "source": "https://github.com/ghstwhl/ghstwhl-munin",
   "project_page": "https://github.com/ghstwhl/ghstwhl-munin",

@@ -19,6 +19,11 @@ an optional integration and must never be added to `metadata.json`.
   and merge", they mean commit and push the feature branch; ask if unsure.
 - Commit or push only when asked. Never force-push `main`.
 - Every behaviour change needs tests; run the suite before reporting done.
+- Every change bumps `version` in `metadata.json` using Semantic Versioning
+  (MAJOR for incompatible changes, MINOR for backward-compatible features,
+  PATCH for fixes and non-behavioural changes) and adds a matching
+  `CHANGELOG.md` entry under that version. A change is not ready to merge
+  without both; the release workflow keys off the version.
 - Keep `README.md`, `CHANGELOG.md`, and `REFERENCE.md` in sync with behaviour
   changes. `CONTRIBUTING.md` has the full policy.
 
