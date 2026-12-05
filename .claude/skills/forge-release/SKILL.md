@@ -45,7 +45,10 @@ Forge upload remains a deliberate final step.
 1. If `$ARGUMENTS` names a version, use it. Otherwise ask for the release
    version; do not guess.
 2. It must be semantic versioning `X.Y.Z` (a prerelease suffix is allowed) and
-   greater than the current `metadata.json` version.
+   greater than the current `metadata.json` version. Use the highest level
+   for the whole change set: MAJOR for incompatible changes, MINOR for
+   backward-compatible features, PATCH for fixes and non-behavioural changes
+   (see `CONTRIBUTING.md#versioning-and-changelog`).
 3. Update:
    - `metadata.json` → `version`.
    - `CHANGELOG.md` → move the `[Unreleased]` entries under

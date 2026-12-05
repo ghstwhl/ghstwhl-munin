@@ -20,13 +20,37 @@ little quicker.
    require no new tests. If you are adding functionality or fixing a bug,
    please add a test.
 
-5. Run the validation suite:
+5. Bump the module version and add a `CHANGELOG.md` entry. See
+   [Versioning and changelog](#versioning-and-changelog).
+
+6. Run the validation suite:
 
    ```sh
    bundle exec rake spec validate lint
    ```
 
-6. Push to your fork and submit a pull request.
+7. Push to your fork and submit a pull request.
+
+## Versioning and changelog
+
+Every change updates the module version and the changelog. Use
+[Semantic Versioning](https://semver.org/) and pick the highest level that
+applies to the whole change:
+
+| Level | Version | Use for |
+| --- | --- | --- |
+| **MAJOR** | `X.0.0` | Incompatible changes: removing or renaming a class, defined type, parameter, fact, or data key; tightening a parameter type or validation; changing a default in a way that changes behaviour; dropping a supported Puppet version or operating system. |
+| **MINOR** | `X.Y.0` | Backward-compatible functionality: a new class, defined type, parameter with a safe default, or optional feature; adding operating system support. |
+| **PATCH** | `X.Y.Z` | Backward-compatible fixes and non-behavioural changes: bug fixes, documentation, tests, CI, packaging, and refactoring that does not change behaviour. |
+
+Update `version` in `metadata.json`, then add the entry to `CHANGELOG.md`.
+Keep entries under `## [Unreleased]` while developing and move them under
+`## [X.Y.Z] - YYYY-MM-DD` (matching `metadata.json`) before the change is
+merged. The release workflow reads that section to create the GitHub release,
+so a missing section fails the release.
+
+The version bump is required for documentation and tooling changes too: the
+release workflow treats a new `metadata.json` version on `main` as a release.
 
 ## Supported versions
 

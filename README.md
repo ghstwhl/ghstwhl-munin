@@ -4,7 +4,26 @@
 
 ## Overview
 
-Configure munin master, node and plugins.
+`ghstwhl-munin` configures [Munin](https://munin-monitoring.org/): the munin
+master, the munin node, and the plugins that collect metrics. It is a
+modernization of the original `ssm-munin` module, updated for Puppet 8 and 9
+and for current operating systems while retaining the `munin::master`,
+`munin::node`, and `munin::plugin` interfaces.
+
+The module installs and configures munin, exports node definitions from each
+monitored host and collects them on the master through PuppetDB, and manages
+plugin installation and configuration. Parameters are Hiera data-driven, and
+the only runtime dependency is `puppetlabs/stdlib`. It supports Ubuntu 24.04
+and 26.04, Debian 12 and 13, FreeBSD 14 and 15, Arch Linux, and DragonFly BSD
+6.2 and 6.4.
+
+When the [puppetlabs/firewall](https://forge.puppet.com/modules/puppetlabs/firewall)
+module is in use, `munin::node` automatically creates firewall rules for the
+addresses and networks in `allow` to reach the node on `bind_port`. Firewall
+support is optional and Linux-only: the module does not depend on
+`puppetlabs/firewall`, and rules are created only when the `firewall` class
+is already declared (declare it before `munin::node`), or when
+`manage_firewall => true` is set.
 
 ## Module Description
 
